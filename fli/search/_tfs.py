@@ -171,14 +171,28 @@ def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
     )
 
 
+# ``tfu`` token Google's own UI sends to list every itinerary instead of only the
+# ~10 "top" ones. Without it the search page truncates the result set (the same
+# route returned 9 rows without it and 75 with it, 2026-12-15).
+ALL_RESULTS_TFU = "EgQIABABIgA"
+
+
 def page_url(
     tfs: str,
     currency: str | None = None,
     language: str | None = None,
     country: str | None = None,
+    *,
+    show_all_results: bool = True,
 ) -> str:
-    """Build the search-page URL for a ``tfs`` value and locale."""
+    """Build the search-page URL for a ``tfs`` value and locale.
+
+    ``show_all_results`` (default) asks Google for the complete result set
+    rather than the truncated "top flights" list.
+    """
     params = [f"tfs={tfs}", f"hl={language or 'en'}", f"gl={country or 'US'}"]
+    if show_all_results:
+        params.append(f"tfu={ALL_RESULTS_TFU}")
     if currency:
         params.append(f"curr={currency}")
     return f"{PAGE_URL}?{'&'.join(params)}"

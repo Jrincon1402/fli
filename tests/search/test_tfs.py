@@ -406,6 +406,14 @@ class TestPageUrl:
         url = page_url("TFS")
         assert "hl=en" in url and "gl=US" in url and "curr=" not in url
 
+    def test_requests_complete_result_set_by_default(self):
+        url = page_url("TFS")
+        assert "tfu=EgQIABABIgA" in url
+
+    def test_truncated_result_set_when_opted_out(self):
+        url = page_url("TFS", show_all_results=False)
+        assert "tfu=" not in url
+
 
 class TestExtractPayload:
     def test_reads_the_ds1_blob(self):

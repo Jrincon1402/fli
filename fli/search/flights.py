@@ -347,7 +347,13 @@ class SearchFlights:
                 ", ".join(dropped),
             )
 
-        url = page_url(build_tfs(filters), currency, language, country)
+        url = page_url(
+            build_tfs(filters),
+            currency,
+            language,
+            country,
+            show_all_results=filters.show_all_results,
+        )
         inner = fetch_payload(self.client, url)
         if inner is None:
             raise SearchParseError(
