@@ -105,7 +105,12 @@ def _legs_of(flight: FlightResult) -> list[LegSpec]:
     ]
 
 
-def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
+def build_tfs(
+    filters: Any,
+    *,
+    travel_dates: list[str] | None = None,
+    allow_multi_city: bool = False,
+) -> str:
     """Build the ``tfs`` URL parameter for ``filters``.
 
     Args:
@@ -115,6 +120,9 @@ def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
         travel_dates: Optional per-segment date overrides, used by the date
             sweep to reprice one segment set across a range without
             deep-copying the whole filter object per day.
+        allow_multi_city: Build a multi-city token anyway. Only for links a
+            person opens in a browser (see :func:`multi_city_url`): the
+            search page served to this library carries no rows for it.
 
     Returns:
         The base64url ``tfs`` value, unpadded, as Google's own URLs carry it.
@@ -129,7 +137,8 @@ def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
     # leg's one-way board, which decodes cleanly into wrong results; sending
     # 3 renders the right board in a browser but inlines no flight rows —
     # multi-city is fetched client-side through the RPC gated since 2026-08.
-    if filters.trip_type == TripType.MULTI_CITY:
+    is_multi_city = filters.trip_type == TripType.MULTI_CITY
+    if is_multi_city and not allow_multi_city:
         raise SearchUnsupportedError(
             "Multi-city search is not available through the search-page transport: "
             "Google loads those results client-side through the gated RPC, so the "
@@ -168,6 +177,7 @@ def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
         is_one_way=filters.trip_type == TripType.ONE_WAY,
         passengers=passengers,
         seat=filters.seat_type.value,
+        trip_type=3 if is_multi_city else None,
     )
 
 
@@ -175,6 +185,21 @@ def build_tfs(filters: Any, *, travel_dates: list[str] | None = None) -> str:
 # ~10 "top" ones. Without it the search page truncates the result set (the same
 # route returned 9 rows without it and 75 with it, 2026-12-15).
 ALL_RESULTS_TFU = "EgQIABABIgA"
+
+
+def multi_city_url(
+    filters: Any,
+    currency: str | None = None,
+    language: str | None = None,
+    country: str | None = None,
+) -> str:
+    """Google Flights link for a multi-city itinerary, to open in a browser.
+
+    Google renders multi-city boards client-side, so the library cannot read
+    them, but a person opening this URL sees the priced multi-city results.
+    """
+    tfs = build_tfs(filters, allow_multi_city=True)
+    return page_url(tfs, currency, language, country, show_all_results=False)
 
 
 def page_url(

@@ -413,6 +413,7 @@ def encode_tfs_payload(
     passengers: Sequence[int] = (1,),
     seat: int = 1,
     pin_max_u64: bool = False,
+    trip_type: int | None = None,
 ) -> str:
     """Wrap encoded segments in the ``tfs`` envelope and base64 it.
 
@@ -431,6 +432,9 @@ def encode_tfs_payload(
         seat: Cabin class (1 = economy, 2 = premium, 3 = business, 4 = first).
         pin_max_u64: Emit the field 16 constant that booking deep links
             carry. The search page does not need it.
+        trip_type: Explicit field 19 value (1 = round trip, 2 = one-way,
+            3 = multi-city). Overrides ``is_one_way`` when given; only
+            browser deep links should use 3.
 
     Returns:
         URL-safe base64 string with padding stripped.
@@ -442,7 +446,7 @@ def encode_tfs_payload(
     payload += _varint_field(9, seat) + _varint_field(14, 1)
     if pin_max_u64:
         payload += _length_delim(16, _varint_field(1, _MAX_U64))
-    payload += _varint_field(19, 2 if is_one_way else 1)
+    payload += _varint_field(19, trip_type if trip_type is not None else (2 if is_one_way else 1))
     return _to_urlsafe_b64(payload)
 
 

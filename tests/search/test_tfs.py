@@ -805,3 +805,42 @@ class TestClientResetCookies:
         from fli.search.client import Client
 
         Client()._reset_cookies()
+
+
+class TestMultiCityUrl:
+    def _filters(self):
+        from fli.models import Airport, FlightSearchFilters, FlightSegment, PassengerInfo, TripType
+
+        return FlightSearchFilters(
+            trip_type=TripType.MULTI_CITY,
+            passenger_info=PassengerInfo(adults=1),
+            flight_segments=[
+                FlightSegment(
+                    departure_airport=[[Airport.BOG, 0]],
+                    arrival_airport=[[Airport.MAD, 0]],
+                    travel_date="2027-02-10",
+                ),
+                FlightSegment(
+                    departure_airport=[[Airport.BCN, 0]],
+                    arrival_airport=[[Airport.BOG, 0]],
+                    travel_date="2027-02-24",
+                ),
+            ],
+        )
+
+    def test_search_still_refuses_multi_city(self):
+        with pytest.raises(SearchUnsupportedError):
+            build_tfs(self._filters())
+
+    def test_browser_link_encodes_trip_type_3_and_every_segment(self):
+        import base64
+
+        from fli.search._tfs import multi_city_url
+
+        url = multi_city_url(self._filters(), currency="USD", language="es", country="CO")
+        tfs = url.split("tfs=")[1].split("&")[0]
+        raw = base64.urlsafe_b64decode(tfs + "=" * (-len(tfs) % 4))
+        assert raw.endswith(b"\x98\x01\x03")  # field 19 (varint tag 0x98 0x01) = 3, multi-city
+        for code in (b"BOG", b"MAD", b"BCN", b"2027-02-10", b"2027-02-24"):
+            assert code in raw
+        assert "curr=USD" in url and "gl=CO" in url
